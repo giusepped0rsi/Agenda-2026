@@ -39,7 +39,7 @@ body{margin:0}
   --f-display:"Selawik", "Segoe UI", -apple-system, system-ui, sans-serif;
   --f-body:"Selawik", "Segoe UI", -apple-system, system-ui, sans-serif;
   --f-mono:"Selawik", "Segoe UI", -apple-system, system-ui, sans-serif;
-  --ev-personale:#b83280;
+  --ev-personale:#b83280; --ev-scadenze:#d9480f;
   --shadow-sheet:0 1px 2px rgba(20,24,60,.06), 0 10px 28px rgba(20,24,60,.10), 0 30px 60px -20px rgba(20,24,60,.18);
   --shadow-paper:0 1px 1px rgba(20,24,60,.05), 0 6px 14px rgba(20,24,60,.10), 0 24px 50px -12px rgba(20,24,60,.22);
 }
@@ -47,14 +47,14 @@ body{margin:0}
   --paper:#12141c; --surface:#1a1d28; --text:#e7e9f2; --muted:#959ab3;
   --rule:#2d3144; --ink:#a9b6ff; --ink-soft:#252b4a; --sel:#1f2336;
   --ev-riunione:#7f9cff; --ev-colazione:#e2a84a; --ev-pranzo:#5cc28c; --ev-staff:#4cc9d0;
-  --ev-vtc:#b48cf0; --ev-licenza:#f07780; --danger:#f07780; --ev-personale:#f08ac4;
+  --ev-vtc:#b48cf0; --ev-licenza:#f07780; --danger:#f07780; --ev-personale:#f08ac4; --ev-scadenze:#ff8a5c;
   --shadow-sheet:0 1px 2px rgba(0,0,0,.4), 0 14px 36px rgba(0,0,0,.45); --shadow-paper:0 2px 4px rgba(0,0,0,.4), 0 24px 50px -12px rgba(0,0,0,.6);
   --shadow:0 18px 48px rgba(0,0,0,.5); color-scheme:dark}}
 :root[data-theme="dark"]{
   --paper:#12141c; --surface:#1a1d28; --text:#e7e9f2; --muted:#959ab3;
   --rule:#2d3144; --ink:#a9b6ff; --ink-soft:#252b4a; --sel:#1f2336;
   --ev-riunione:#7f9cff; --ev-colazione:#e2a84a; --ev-pranzo:#5cc28c; --ev-staff:#4cc9d0;
-  --ev-vtc:#b48cf0; --ev-licenza:#f07780; --danger:#f07780; --ev-personale:#f08ac4;
+  --ev-vtc:#b48cf0; --ev-licenza:#f07780; --danger:#f07780; --ev-personale:#f08ac4; --ev-scadenze:#ff8a5c;
   --shadow-sheet:0 1px 2px rgba(0,0,0,.4), 0 14px 36px rgba(0,0,0,.45); --shadow-paper:0 2px 4px rgba(0,0,0,.4), 0 24px 50px -12px rgba(0,0,0,.6);
   --shadow:0 18px 48px rgba(0,0,0,.5); color-scheme:dark}
 
@@ -671,6 +671,17 @@ body:has(#inkPanel:not([hidden])) .notes{padding-bottom:calc(136px + env(safe-ar
 .zb-thumb{position:absolute;left:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;background:var(--surface);border:2px solid var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.2)}
 .zb-val{border:0;background:var(--sel);border-radius:9px;height:28px;width:38px;padding:0;font:700 11px var(--f-body);color:var(--text)}
 .zoombar.drag .zb-thumb{transform:scale(1.15)}
+
+/* ===== 1.33 — eliminazione dei fogli: un tocco o scorrimento, con Annulla ===== */
+.toast.has-act{display:flex;align-items:center;gap:14px;padding:8px 8px 8px 18px;pointer-events:auto}
+.toast-act{border:0;border-radius:8px;height:34px;padding:0 14px;background:rgba(255,255,255,.18);color:inherit;font:700 14px var(--f-body)}
+.mi{position:relative;touch-action:pan-y}
+.mi > .mi-h,.mi > .mi-t{transform:translateX(var(--sx,0px));transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+.mi.swiping > .mi-h,.mi.swiping > .mi-t{transition:none}
+.mi-del{position:absolute;left:0;top:0;bottom:0;width:96px;border:0;background:#c2414b;color:#fff;font:700 14px var(--f-body);display:flex;align-items:center;justify-content:center;gap:6px;
+  opacity:0;pointer-events:none;transition:opacity .15s}
+.mi.revealed .mi-del,.mi.swiping .mi-del{opacity:1}
+.mi.revealed .mi-del{pointer-events:auto}
 </style>
 </head>
 <body>
@@ -792,7 +803,7 @@ body:has(#inkPanel:not([hidden])) .notes{padding-bottom:calc(136px + env(safe-ar
     </div>
     <p class="err" id="bkErr" hidden></p>
     </div>
-    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.32</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
+    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.33</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
   </div>
 </div>
 
@@ -1034,11 +1045,12 @@ const TYPES = [
   {id:'VTC',       c:'--ev-vtc'},
   {id:'LICENZA',   c:'--ev-licenza'},
   {id:'STAFF MEETING', c:'--ev-staff'},
-  {id:'PERSONALE', c:'--ev-personale'}
+  {id:'PERSONALE', c:'--ev-personale'},
+  {id:'SCADENZE',  c:'--ev-scadenze'}
 ];
 // nome del tipo nella colonna Eventi: intero, abbreviato o sigla, secondo lo spazio dell'etichetta
 const TYPE_SHORT = {'RIUNIONE':['RIUN.','RIU'],'COLAZIONE':['COLAZ.','COL'],'PRANZO':['PRANZO','PRA'],'VTC':['VTC','VTC'],
-  'LICENZA':['LICENZA','LIC'],'STAFF MEETING':['STAFF','STF'],'PERSONALE':['PERS.','PER']};
+  'LICENZA':['LICENZA','LIC'],'STAFF MEETING':['STAFF','STF'],'PERSONALE':['PERS.','PER'],'SCADENZE':['SCAD.','SCA']};
 
 /* ---------- Festività nazionali italiane (+ San Francesco, 4 ottobre) ---------- */
 function easterOf(y){                                       // Pasqua (algoritmo di Gauss/Meeus)
@@ -2047,13 +2059,46 @@ function renderSheetList(list){
     } else {
       tx.append(el('strong', null, sheetTitle(n)), el('span', null, `Foglio ${k + 1} · ${new Date(n.created || n.id).toLocaleDateString('it-IT')}`));
     }
-    b.append(h, tx);
-    b.onclick = () => { if (sheetDrag && sheetDrag.moved) return; data.noteIdx = i; save(); renderNotes(); };
+    const del = el('button', 'mi-del', 'Elimina'); del.type = 'button'; del.tabIndex = -1;
+    del.setAttribute('aria-label', 'Elimina ' + (book.meeting ? 'il verbale' : 'il foglio'));
+    del.onclick = e => { e.stopPropagation(); trashSheet(n); };
+    b.append(del, h, tx);
+    b.addEventListener('pointerdown', e => miSwipeDown(e, b));
+    b.onclick = e => { if (sheetDrag && sheetDrag.moved) return; if (Date.now() - miSwipeEnd < 350){ e.stopPropagation(); return; }
+      if (b.classList.contains('revealed')){ e.stopPropagation(); closeReveal(); return; } data.noteIdx = i; save(); renderNotes(); };
     b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); b.click(); } };
     h.addEventListener('pointerdown', e => startSheetDrag(e, b));
     return b;
   }));
 }
+/* scorrimento verso destra su un foglio dell'elenco: compare "Elimina" */
+let miSw = null, miSwipeEnd = 0;
+function closeReveal(except){ document.querySelectorAll('.mi.revealed').forEach(x => { if (x !== except){ x.classList.remove('revealed'); x.style.removeProperty('--sx'); } }); }
+function miSwipeDown(e, b){
+  if (e.target.closest('.mi-h,.mi-del') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  miSw = {b, id:e.pointerId, x0:e.clientX, y0:e.clientY, base:b.classList.contains('revealed') ? 96 : 0, on:false};
+}
+window.addEventListener('pointermove', e => {
+  const d = miSw; if (!d || e.pointerId !== d.id) return;
+  const dx = e.clientX - d.x0, dy = e.clientY - d.y0;
+  if (!d.on){
+    if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)){ miSw = null; return; }   // scorrimento verticale dell'elenco
+    if (Math.abs(dx) < 10) return;
+    d.on = true; closeReveal(d.b); d.b.classList.add('swiping'); try{ d.b.setPointerCapture(d.id); }catch(_){}
+  }
+  e.preventDefault();
+  d.x = Math.max(0, Math.min(120, d.base + dx));
+  d.b.style.setProperty('--sx', d.x + 'px');
+}, {passive:false});
+function miSwipeUp(e){
+  const d = miSw; if (!d || e.pointerId !== d.id) return; miSw = null;
+  if (!d.on) return;
+  miSwipeEnd = Date.now(); d.b.classList.remove('swiping');
+  if ((d.x || 0) > 56){ d.b.classList.add('revealed'); d.b.style.setProperty('--sx', '96px'); }
+  else { d.b.classList.remove('revealed'); d.b.style.removeProperty('--sx'); }
+}
+window.addEventListener('pointerup', miSwipeUp); window.addEventListener('pointercancel', miSwipeUp);
+
 let sheetDrag = null;
 function startSheetDrag(e, item){
   e.preventDefault(); e.stopPropagation();
@@ -2125,15 +2170,28 @@ $('mNew').onclick = addSheet;
 $('mEmptyNew').onclick = addSheet;
 $('prevSheet').onclick = () => { const l = bookSheets(), p = l.indexOf(data.noteIdx); if (p > 0){ data.noteIdx = l[p - 1]; save(); renderNotes(); } };
 $('nextSheet').onclick = () => { const l = bookSheets(), p = l.indexOf(data.noteIdx); if (p >= 0 && p < l.length - 1){ data.noteIdx = l[p + 1]; save(); renderNotes(); } };
-$('delSheet').onclick = () => {
-  const b = $('delSheet'), cur = data.notes[data.noteIdx]; if (!cur) return;
-  if (!b.classList.contains('armed')){ b.classList.add('armed'); b.textContent = 'Tocca di nuovo per eliminare'; return; }
-  closeSheetMenu(); if (sheetClip && sheetClip.id === cur.id) sheetClip = null;
+// 1.33 — elimina il foglio selezionato con un tocco: va nel cestino e si può annullare subito
+function trashSheet(n){
+  const i = data.notes.indexOf(n); if (i < 0) return;
+  if (sheetClip && sheetClip.id === n.id) sheetClip = null;
   const ink = {};
-  for (const k of allInkKeys(cur)){ if (data.ink[k]) ink[k] = data.ink[k]; delete data.ink[k]; }
-  (data.trash ||= []).unshift({note:cur, ink, at:Date.now()});            // va nel cestino per 30 giorni
-  data.notes.splice(data.noteIdx, 1); data.noteIdx = -1; data.bookPos[data.book] = null;
-  save(); renderNotes(); toast(curBook().meeting ? 'Verbale spostato nel cestino' : 'Foglio spostato nel cestino');
+  for (const k of allInkKeys(n)){ if (data.ink[k]) ink[k] = data.ink[k]; delete data.ink[k]; }
+  const entry = {note:n, ink, at:Date.now()};
+  (data.trash ||= []).unshift(entry);                                     // va nel cestino per 30 giorni
+  const wasCur = data.noteIdx === i, meeting = curBook().meeting;
+  data.notes.splice(i, 1);
+  if (wasCur) data.noteIdx = -1; else if (data.noteIdx > i) data.noteIdx--;
+  data.bookPos[data.book] = null;
+  save(); renderNotes();
+  toast(meeting ? 'Verbale eliminato' : 'Foglio eliminato', {label:'Annulla', fn:() => {
+    const t = (data.trash || []).indexOf(entry); if (t >= 0) data.trash.splice(t, 1);
+    Object.assign(data.ink, entry.ink); data.notes.splice(Math.min(i, data.notes.length), 0, n);
+    data.book = n.book; data.noteIdx = data.notes.indexOf(n); save(); renderNotes(); toast('Foglio ripristinato');
+  }});
+}
+$('delSheet').onclick = () => {
+  const cur = data.notes[data.noteIdx]; if (!cur) return;
+  closeSheetMenu(); trashSheet(cur);
 };
 // nuovo quaderno
 $('newBookOk').onclick = () => {
@@ -2375,7 +2433,7 @@ $('ordClose').onclick = () => { $('ordOverlay').hidden = true; };
    ========================================================= */
 const PRINT_INK = {'--pen-nero':'#1b1e2b','--pen-rosso':'#c2414b','--pen-blu':'#2f55c9',
   '--hl-giallo':'#ffd83d','--hl-verde':'#5fd877','--hl-azzurro':'#4fc3ff','--hl-arancione':'#ff9a2e'};
-const PRINT_EV = {'RIUNIONE':'#2f55c9','COLAZIONE':'#b7791f','PRANZO':'#2f8a5b','VTC':'#7b4bbd','LICENZA':'#c2414b','STAFF MEETING':'#0e7c86','PERSONALE':'#b83280'};
+const PRINT_EV = {'RIUNIONE':'#2f55c9','COLAZIONE':'#b7791f','PRANZO':'#2f8a5b','VTC':'#7b4bbd','LICENZA':'#c2414b','STAFF MEETING':'#0e7c86','PERSONALE':'#b83280','SCADENZE':'#d9480f'};
 const A4 = {pw:595.28, ph:841.89};                         // punti PDF
 const PX_PORTRAIT = [1654, 2339], PX_LAND = [2339, 1654];   // 200 dpi
 const usePrintInk = () => { pal = {getPropertyValue: k => PRINT_INK[k] || '#1b1e2b'}; };
@@ -2765,7 +2823,10 @@ document.addEventListener('keydown', e => {
 
 /* ---------- Toast ---------- */
 let toastT;
-function toast(msg){ const t=$('toast'); t.textContent=msg; t.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true,2200); }
+function toast(msg, act){ const t=$('toast'); t.textContent=msg; t.hidden=false; t.classList.toggle('has-act', !!act);
+  if (act){ const b = document.createElement('button'); b.type = 'button'; b.className = 'toast-act'; b.textContent = act.label;
+    b.onclick = () => { t.hidden = true; clearTimeout(toastT); act.fn(); }; t.append(b); }
+  clearTimeout(toastT); toastT=setTimeout(()=>t.hidden=true, act ? 5500 : 2200); }
 
 /* ---------- Aggiornamento automatico al cambio di giorno ---------- */
 function checkDay(){
