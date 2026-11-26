@@ -682,6 +682,15 @@ body:has(#inkPanel:not([hidden])) .notes{padding-bottom:calc(136px + env(safe-ar
   opacity:0;pointer-events:none;transition:opacity .15s}
 .mi.revealed .mi-del,.mi.swiping .mi-del{opacity:1}
 .mi.revealed .mi-del{pointer-events:auto}
+
+/* ===== 1.34 — registratore della penna ===== */
+.rec-pill{position:fixed;z-index:96;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+  background:#c2414b;color:#fff;border-radius:22px;padding:6px 6px 6px 14px;box-shadow:0 8px 24px rgba(0,0,0,.25);font:700 14px var(--f-body)}
+.rec-pill[hidden]{display:none}
+.rec-pill i{width:10px;height:10px;border-radius:50%;background:#fff;animation:recblink 1s infinite}
+@keyframes recblink{50%{opacity:.25}}
+.rec-pill button{border:0;border-radius:16px;height:32px;padding:0 14px;background:#fff;color:#c2414b;font:700 14px var(--f-body)}
+.set-btn{height:40px;padding:0 16px;border-radius:10px;border:1.5px solid var(--ink);background:var(--surface);color:var(--ink);font:700 14px var(--f-body)}
 </style>
 </head>
 <body>
@@ -803,7 +812,7 @@ body:has(#inkPanel:not([hidden])) .notes{padding-bottom:calc(136px + env(safe-ar
     </div>
     <p class="err" id="bkErr" hidden></p>
     </div>
-    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.33</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
+    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.34</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
   </div>
 </div>
 
@@ -2940,6 +2949,49 @@ function paint(ctx, s, dy){
    - tra campioni lontani si aggiungono punti su curva (Catmull-Rom): curve morbide anche se scrivi veloce;
    - ogni punto è un cerchio col suo raggio, unito al successivo dai segmenti tangenti: spessore che varia
      senza gradini e senza "palline" nelle giunzioni. Durante la scrittura e dopo il tratto è identico. */
+/* 1.34 — Pezzi di "appoggio" e di "stacco" della Pencil.
+   Quando la penna si appoggia o si stacca, iPad manda qualche punto con pressione che sale o scende mentre la mano
+   è già in movimento verso la lettera dopo: pochi millimetri che chiudono una "c" o aggiungono un ricciolo a una "p".
+   Li riconosco da pressione bassa rispetto al resto del tratto e/o da una svolta brusca negli ultimi (primi) millimetri. */
+function trimPenTails(pts){
+  const n = pts.length;
+  if (n < 6) return pts;
+  let len = 0; for (let i = 1; i < n; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  if (len < 14) return pts;                                           // punti, virgole, trattini: non si toccano
+  const pr = pts.map(q => q[2] ?? .5).sort((a, b) => a - b), med = pr[n >> 1] || .5;
+  const low = Math.max(.06, med * .25), maxCut = Math.min(10, len * .2);   // solo pressione quasi nulla: l'inizio vero del tratto resta
+  const cut = (seq) => {                                              // quanti punti togliere da un'estremità
+    let k = 0, d = 0;
+    while (k < seq.length - 4){
+      const q = seq[k], nx = seq[k + 1]; const step = Math.hypot(nx[0] - q[0], nx[1] - q[1]);
+      if ((q[2] ?? .5) >= low || d + step > maxCut) break;
+      d += step; k++;
+    }
+    // svolta brusca entro i primi millimetri (uncino): taglio fino alla svolta
+    let dd = 0;
+    for (let i = Math.max(1, k + 1); i < seq.length - 3 && dd < maxCut; i++){
+      const a = seq[i - 1], b = seq[i], c = seq[Math.min(seq.length - 1, i + 2)];
+      const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1], lu = Math.hypot(ux, uy), lv = Math.hypot(vx, vy);
+      dd += lu;
+      if (lu > .3 && lv > .3 && (ux * vx + uy * vy) / (lu * lv) < -.05 && (seq[i - 1][2] ?? .5) < med * .85){ k = Math.max(k, i); break; }
+    }
+    return k;
+  };
+  const head = cut(pts);
+  let tail = cut(pts.slice().reverse());
+  { // stacco: la pressione scende in rampa sotto metà del normale mentre la mano va già avanti → tolgo la rampa (max ~1 cm)
+    let k = 0, d = 0;
+    while (k < n - head - 5){
+      const q = pts[n - 1 - k], pv = pts[n - 2 - k], pq = q[2] ?? .5, ppv = pv[2] ?? .5;
+      const step = Math.hypot(q[0] - pv[0], q[1] - pv[1]);
+      if (pq >= med * .5 || pq > ppv + .02 || d + step > maxCut) break;
+      d += step; k++;
+    }
+    tail = Math.max(tail, k);
+  }
+  if (head + tail > n - 4) return pts;
+  return pts.slice(head, n - tail);
+}
 function penShape(ctx, p, W, dy, kind){
   const n = p.length, ball = kind === 'b';
   // sfera: spessore quasi costante (±10%), stilografica: spessore che segue la pressione
@@ -2967,18 +3019,20 @@ function penShape(ctx, p, W, dy, kind){
     const a = P[i], b = P[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const step = Math.max(1, Math.min(2.2, (R[i] + R[i + 1]) * .6));
     const m = d > step ? Math.ceil(d / step) : 1;
-    const p0 = P[i - 1] || a, p3 = P[i + 2] || b;
+    // 1.34 — curva per punti medi (Bézier quadratica): resta sempre dentro il percorso reale della penna,
+    // quindi non crea riccioli o code negli angoli stretti (la vecchia curva poteva "sforare")
+    const ma = i === 0 ? a : [(P[i - 1][0] + a[0]) / 2, (P[i - 1][1] + a[1]) / 2];
+    const mb = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     for (let s = 0; s < m; s++){
-      const t = s / m, t2 = t * t, t3 = t2 * t;
-      if (s === 0){ X.push(a[0]); Y.push(a[1]); }
-      else {
-        X.push(.5 * ((2 * a[0]) + (-p0[0] + b[0]) * t + (2 * p0[0] - 5 * a[0] + 4 * b[0] - p3[0]) * t2 + (-p0[0] + 3 * a[0] - 3 * b[0] + p3[0]) * t3));
-        Y.push(.5 * ((2 * a[1]) + (-p0[1] + b[1]) * t + (2 * p0[1] - 5 * a[1] + 4 * b[1] - p3[1]) * t2 + (-p0[1] + 3 * a[1] - 3 * b[1] + p3[1]) * t3));
-      }
+      const t = s / m;
+      if (s === 0 && i === 0){ X.push(a[0]); Y.push(a[1]); Q.push(R[0]); continue; }
+      if (i === 0){ X.push(a[0] + (mb[0] - a[0]) * t); Y.push(a[1] + (mb[1] - a[1]) * t); }
+      else { const u = 1 - t; X.push(u * u * ma[0] + 2 * u * t * a[0] + t * t * mb[0]); Y.push(u * u * ma[1] + 2 * u * t * a[1] + t * t * mb[1]); }
       Q.push(R[i] + (R[i + 1] - R[i]) * t);
     }
   }
-  X.push(P[n - 1][0]); Y.push(P[n - 1][1]); Q.push(R[n - 1]);
+  { const a = P[n - 2], b = P[n - 1], mb = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];   // ultimo tratto: dal punto medio alla fine
+    X.push(mb[0], b[0]); Y.push(mb[1], b[1]); Q.push((R[n - 2] + R[n - 1]) / 2, R[n - 1]); }
   ctx.beginPath();
   const N = X.length;
   // cerchi solo agli estremi e dove il tratto gira: altrove i raccordi bastano (molto più veloce)
@@ -3180,8 +3234,7 @@ function endStroke(e){
     if (o.praf){ cancelAnimationFrame(o.praf); o.praf = 0; }
     // quando la Pencil si stacca, gli ultimi campioni quasi senza pressione creano un "uncino": li tolgo
     if (active.pen && s.t !== 'hl'){
-      while (s.pts.length > 3 && s.pts[s.pts.length - 1][2] < .06) s.pts.pop();
-      while (s.pts.length > 3 && s.pts[0][2] < .04) s.pts.shift();     // anche all'appoggio: niente "codine" iniziali
+      s.pts = trimPenTails(s.pts);                                      // 1.34: via i pezzi di appoggio e di stacco
       // sfioramento involontario: pressione quasi nulla e tratto minuscolo → non lo salvo
       const mp = Math.max(...s.pts.map(q => q[2] || 0)), bw = Math.max(...s.pts.map(q => q[0])) - Math.min(...s.pts.map(q => q[0])), bh = Math.max(...s.pts.map(q => q[1])) - Math.min(...s.pts.map(q => q[1]));
       if (mp < .03 && bw < 3 && bh < 3){ active = null; penBusy = false; drawLive(o); return; }
@@ -4183,7 +4236,9 @@ function renderSetPen(){
     rowOf('Colore iniziale', segOf([['nero', col('nero')], ['rosso', col('rosso')], ['blu', col('blu')]], LS.get('penColor0', 'nero'), v => { LS.set('penColor0', v); setTool('pen', v); }),
           'È il colore con cui la penna parte a ogni apertura dell’app.'),
     rowOf('Anteprima della punta', switchOf(LS.get('hover', '1') === '1', v => { LS.set('hover', v ? '1' : '0'); if (!v) hideHover(); }),
-          'Con Apple Pencil sospesa sullo schermo compare un cerchio con colore e spessore.'));
+          'Con Apple Pencil sospesa sullo schermo compare un cerchio con colore e spessore.'),
+    rowOf('Prova penna', (() => { const b = el('button', 'set-btn', 'Registra la penna'); b.type = 'button'; b.onclick = () => { $('menuOverlay').hidden = true; startPenRec(); }; return b; })(),
+          'Scrivi qualche riga dove vuoi (note o agenda), poi tocca "Ferma e invia": ottieni un file con i movimenti della Pencil da mandare per l’analisi.'));
 }
 function renderSetCol(){
   const box = $('setCol');
@@ -4325,6 +4380,39 @@ function setZoom(v, light){
   new MutationObserver(() => { if (!$('notes').hidden){ userZoom = 1; updZoomUI(); } else $('zoomBar').hidden = true; }).observe($('notes'), {attributes:true, attributeFilter:['hidden']});
   updZoomUI();
 }
+
+/* ===== 1.34 — Registratore della penna: salva i movimenti grezzi della Pencil per l'analisi ===== */
+let penRec = null;
+const recPill = el('div', 'rec-pill'); recPill.hidden = true;
+recPill.append(el('i'), el('span', null, 'Registro la penna · scrivi qualche riga'));
+const recStop = el('button', null, 'Ferma e invia'); recStop.type = 'button'; recPill.append(recStop);
+document.body.append(recPill);
+function startPenRec(){ penRec = {t0:performance.now(), ev:[], n:0}; recPill.hidden = false; toast('Registrazione avviata: scrivi con la Pencil'); }
+function recEv(e){
+  if (!penRec || e.pointerType !== 'pen' || penRec.ev.length > 60000) return;
+  const o = inkAt(e.target) || (active && active.o);
+  const r = o ? o.c.getBoundingClientRect() : {left:0, top:0}, k = o ? zk(o) : 1;
+  const list = e.type === 'pointermove' && e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  const pred = e.type === 'pointermove' && e.getPredictedEvents ? e.getPredictedEvents().length : 0;
+  const row = q => [Math.round((q.clientX - r.left) / k * 10) / 10, Math.round((q.clientY - r.top) / k * 10) / 10, Math.round((q.pressure || 0) * 1000) / 1000,
+                    Math.round((q.timeStamp - penRec.t0) * 10) / 10, q.buttons, q.tiltX || 0, q.tiltY || 0];
+  penRec.ev.push({ty:e.type.replace('pointer', ''), host:o ? (o === notesInk ? 'note' : o === pointsInk ? 'punti' : o === leftInk ? 'giorni' : 'psw') : '-',
+    act:!!active, mode, e:row(e), co:list.length > 1 ? list.map(row) : undefined, pr:pred || undefined});
+}
+['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, recEv, {capture:true, passive:true}));
+recStop.onclick = async () => {
+  const r = penRec; penRec = null; recPill.hidden = true; if (!r) return;
+  const out = {app:'agenda-ipad', kind:'penna', version:(document.querySelector('.ver')?.textContent || ''), at:new Date().toISOString(),
+    ua:navigator.userAgent, dpr:devicePixelRatio, screen:[screen.width, screen.height], view:[innerWidth, innerHeight],
+    pen:{kind:penKind, level:level.pen, w:PEN_W[level.pen], zoom:notesZoom}, events:r.ev};
+  const name = 'prova-penna-' + new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-') + '.json';
+  const file = new File([JSON.stringify(out)], name, {type:'application/json'});
+  try{
+    if (navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file], title:'Prova penna'}); return; }
+  }catch(e){ if (e && e.name === 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove();
+  toast('File della prova penna salvato');
+};
 </script>
 
 </body>
