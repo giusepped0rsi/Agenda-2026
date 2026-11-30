@@ -812,7 +812,7 @@ body:has(#inkPanel:not([hidden])) .notes{padding-bottom:calc(136px + env(safe-ar
     </div>
     <p class="err" id="bkErr" hidden></p>
     </div>
-    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.34</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
+    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.35</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
   </div>
 </div>
 
@@ -3187,7 +3187,7 @@ document.addEventListener('pointerdown', e => {
   if (mode !== 'ink'){ setMode('ink', true); toast('Solo penna: scrivi con Apple Pencil · tocca Tastiera per scrivere a tastiera'); }
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   o.readTops();
-  active = {o, id:e.pointerId, rect:o.c.getBoundingClientRect(), k:zk(o), pen:e.pointerType === 'pen'};
+  active = {o, id:e.pointerId, rect:o.c.getBoundingClientRect(), k:zk(o), pen:e.pointerType === 'pen', lt:e.timeStamp || 0};
   penBusy = true;
   if (tool === 'eraser'){
     active.erasing = true; active.before = o.list().slice(); eraseAt(o, toPt(e)); return;
@@ -3205,7 +3205,12 @@ window.addEventListener('pointermove', e => {
   if (!active || e.pointerId !== active.id) return;
   e.preventDefault();
   const evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
-  const list = evs.length ? evs : [e];
+  // 1.35 — iPad manda spesso lo stesso movimento due volte (prova penna: 48% di doppioni).
+  // Tengo solo i campioni più recenti dell'ultimo già usato: niente ridisegni inutili.
+  const lt = active.lt || 0;
+  const list = (evs.length ? evs : [e]).filter(ev => !(lt > 0 && ev.timeStamp > 0 && ev.timeStamp <= lt));
+  if (!list.length){ active.last = Date.now(); return; }
+  active.lt = list[list.length - 1].timeStamp || lt;
   if (active.erasing){ for (const ev of list) eraseAt(active.o, toPt(ev)); active.o.scheduleLive(); return; }
   if (active.lasso){ for (const ev of list) active.lasso.push(toPt(ev)); active.o.scheduleLive(); return; }
   // 1.31 — la Pencil non tocca più lo schermo (sospesa, nessun pulsante premuto): il tratto finisce qui.
