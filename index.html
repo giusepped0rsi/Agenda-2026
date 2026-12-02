@@ -812,7 +812,7 @@ body:has(#inkPanel:not([hidden])) .notes{padding-bottom:calc(136px + env(safe-ar
     </div>
     <p class="err" id="bkErr" hidden></p>
     </div>
-    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.35</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
+    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.36</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
   </div>
 </div>
 
@@ -3199,6 +3199,7 @@ document.addEventListener('pointerdown', e => {
   if (drawTool !== 'hl') active.cur.k = penKind;
   if (!(e.pressure > 0) && active.pen) active.cur.pts[0][2] = .3;
   active.last = Date.now();
+  if (!o.w || !o.c.width) o.size();                    // 1.35: foglio di disegno non ancora pronto all'apertura → lo preparo subito
   drawLive(o); active.drawn = 1;
 }, {capture:true});
 window.addEventListener('pointermove', e => {
@@ -3208,7 +3209,7 @@ window.addEventListener('pointermove', e => {
   // 1.35 — iPad manda spesso lo stesso movimento due volte (prova penna: 48% di doppioni).
   // Tengo solo i campioni più recenti dell'ultimo già usato: niente ridisegni inutili.
   const lt = active.lt || 0;
-  const list = (evs.length ? evs : [e]).filter(ev => !(lt > 0 && ev.timeStamp > 0 && ev.timeStamp <= lt));
+  const list = (evs.length ? evs : [e]).filter(ev => ev._fb || !(lt > 0 && ev.timeStamp > 0 && ev.timeStamp <= lt));
   if (!list.length){ active.last = Date.now(); return; }
   active.lt = list[list.length - 1].timeStamp || lt;
   if (active.erasing){ for (const ev of list) eraseAt(active.o, toPt(ev)); active.o.scheduleLive(); return; }
@@ -4418,6 +4419,70 @@ recStop.onclick = async () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove();
   toast('File della prova penna salvato');
 };
+
+/* ===== 1.36 — Penna sempre riconosciuta, anche appena aperta l'app =====
+   A) Se iPad manda la Pencil solo come "tocco" (succede a volte all'avvio o al ritorno dal background),
+      la riconosco dagli eventi touch (touchType "stylus") e la trasformo in un vero tratto di penna.
+   B) Al ritorno dal background azzero gli stati rimasti a metà e ricreo i fogli di disegno, che iPad
+      può aver liberato dalla memoria. */
+{
+  const FB = new Map();                    // tocchi della Pencil gestiti dalla via di riserva
+  const pend = new Map();                  // tocchi in attesa: aspetto un attimo il percorso normale
+  const mk = (type, t, target, buttons) => Object.assign(new PointerEvent(type, {pointerId:9000 + (t.identifier % 1000), pointerType:'pen', isPrimary:true, bubbles:true, cancelable:true,
+    clientX:t.clientX, clientY:t.clientY, buttons, pressure: buttons ? Math.max(.05, Math.min(1, t.force || .5)) : 0,
+    tiltX:0, tiltY:0, width:1, height:1}), {_fb:true});
+  const penStarted = () => active && active.pen && !String(active.id).startsWith('9');
+  document.addEventListener('touchstart', e => {
+    if (mode === 'scribble') return;
+    for (const t of e.changedTouches){
+      if (t.touchType !== 'stylus' || !inkAt(e.target)) continue;
+      const rec = {target:e.target, buf:[{x:t.clientX, y:t.clientY, f:t.force, identifier:t.identifier}]};
+      pend.set(t.identifier, rec);
+      setTimeout(() => {                   // il percorso normale (pointer "pen") ha già iniziato il tratto? allora non serve
+        if (!pend.has(t.identifier)) return;
+        pend.delete(t.identifier);
+        if (penStarted() || active) return;
+        const b0 = rec.buf[0];
+        rec.target.dispatchEvent(mk('pointerdown', {clientX:b0.x, clientY:b0.y, force:b0.f, identifier:t.identifier}, rec.target, 1));
+        if (active){ FB.set(t.identifier, true);
+          for (const q of rec.buf.slice(1)) window.dispatchEvent(mk('pointermove', {clientX:q.x, clientY:q.y, force:q.f, identifier:t.identifier}, window, 1)); }
+        if (rec.ended){ window.dispatchEvent(mk('pointerup', rec.ended, window, 0)); FB.delete(t.identifier); }
+      }, 32);
+    }
+  }, {passive:true, capture:true});
+  document.addEventListener('touchmove', e => {
+    for (const t of e.changedTouches){
+      const r = pend.get(t.identifier); if (r){ r.buf.push({x:t.clientX, y:t.clientY, f:t.force}); continue; }
+      if (FB.has(t.identifier)) window.dispatchEvent(mk('pointermove', t, window, 1));
+    }
+  }, {passive:true, capture:true});
+  const tend = e => {
+    for (const t of e.changedTouches){
+      const r = pend.get(t.identifier); if (r){ r.ended = {clientX:t.clientX, clientY:t.clientY, force:0, identifier:t.identifier}; continue; }
+      if (FB.has(t.identifier)){ window.dispatchEvent(mk('pointerup', t, window, 0)); FB.delete(t.identifier); }
+    }
+  };
+  document.addEventListener('touchend', tend, {passive:true, capture:true});
+  document.addEventListener('touchcancel', tend, {passive:true, capture:true});
+
+  // B) ritorno dal background / riapertura
+  const freshInk = () => {
+    if (active){ try{ endStroke({pointerId:active.id}); }catch(_){ active = null; } }
+    active = null; penBusy = false; numDrag = null; evDrag = null; miSw = null; FB.clear(); pend.clear();
+    hideHover();
+    for (const o of [leftInk, pointsInk, notesInk, pswInk]){
+      if (!o || !o.c) continue;
+      if (o.c.width){ o.c.width = 0; o.live.width = 0; }       // ricrea la superficie di disegno
+      try{ o.size(); }catch(_){}
+    }
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(freshInk, 60); });
+  window.addEventListener('pageshow', e => { if (e.persisted) setTimeout(freshInk, 60); });
+  for (const o of [leftInk, pointsInk, notesInk, pswInk]) if (o && o.c){
+    o.c.addEventListener('contextrestored', () => o.size()); o.live.addEventListener('contextrestored', () => o.size());
+  }
+  setTimeout(() => { for (const o of [leftInk, pointsInk]) if (o && (!o.w || !o.c.width)) try{ o.size(); }catch(_){} }, 400);   // avvio: fogli pronti
+}
 </script>
 
 </body>
