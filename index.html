@@ -812,7 +812,7 @@ body:has(#inkPanel:not([hidden])) .notes{padding-bottom:calc(136px + env(safe-ar
     </div>
     <p class="err" id="bkErr" hidden></p>
     </div>
-    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.37</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
+    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.38</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
   </div>
 </div>
 
@@ -3198,6 +3198,7 @@ document.addEventListener('pointerdown', e => {
                 w: drawTool === 'hl' ? HL_W[level.hl] : PEN_W[level.pen], pts:[toPt(e)]};
   if (drawTool !== 'hl') active.cur.k = penKind;
   if (!(e.pressure > 0) && active.pen) active.cur.pts[0][2] = .3;
+  active.pt = e.timeStamp || 0;
   active.last = Date.now();
   if (!o.w || !o.c.width) o.size();                    // 1.35: foglio di disegno non ancora pronto all'apertura → lo preparo subito
   drawLive(o); active.drawn = 1;
@@ -3224,6 +3225,18 @@ window.addEventListener('pointermove', e => {
   for (const ev of list){
     if (active.pen && ev.buttons === 0 && !(ev.pressure > 0)) continue;   // campione senza contatto
     const prev = pts[pts.length-1], q = toPt(ev, prev);
+    // 1.38 — punti "impazziti" di iPad: a volte un campione arriva spostato di centinaia di punti e subito dopo
+    // torna al posto giusto (dalla prova penna: salti di 230 punti in 4 ms). Una mano non si muove così:
+    // li scarto. Se è sbagliato il punto di appoggio, riparto dal primo punto buono.
+    if (active.pen){
+      const t = ev.timeStamp || 0, dt = Math.max(1, Math.min(40, t && active.pt ? t - active.pt : 8));
+      const jump = Math.hypot(q[0] - prev[0], q[1] - prev[1]);
+      if (jump > 10 + 2.6 * dt){
+        if (pts.length === 1 && !active.fixedDown){ pts[0] = q; active.fixedDown = true; active.pt = t; continue; }
+        if ((active.rej = (active.rej || 0) + 1) < 6) continue;      // dopo 6 rifiuti di fila è un salto vero
+      }
+      active.rej = 0; if (t) active.pt = t;
+    }
     if ((q[0]-prev[0])**2 + (q[1]-prev[1])**2 >= 0.04) pts.push(q);   // scarta solo i tremolii sotto 0,2 px
     else if (q[2] > prev[2]) prev[2] = q[2];                          // ...ma tiene conto della pressione
   }
@@ -3242,6 +3255,11 @@ function endStroke(e){
     if (o.praf){ cancelAnimationFrame(o.praf); o.praf = 0; }
     // quando la Pencil si stacca, gli ultimi campioni quasi senza pressione creano un "uncino": li tolgo
     if (active.pen && s.t !== 'hl'){
+      // tratto di un solo punto con lo stacco lontano: era un punto d'appoggio sbagliato → non è un tratto
+      if (s.pts.length === 1 && e && e.clientX != null && active.rect){
+        const k = active.k || 1, ux = (e.clientX - active.rect.left) / k, uy = (e.clientY - active.rect.top) / k;
+        if (Math.hypot(ux - s.pts[0][0], uy - s.pts[0][1]) > 30){ active = null; penBusy = false; drawLive(o); return; }
+      }
       s.pts = trimPenTails(s.pts);                                      // 1.34: via i pezzi di appoggio e di stacco
       // sfioramento involontario: pressione quasi nulla e tratto minuscolo → non lo salvo
       const mp = Math.max(...s.pts.map(q => q[2] || 0)), bw = Math.max(...s.pts.map(q => q[0])) - Math.min(...s.pts.map(q => q[0])), bh = Math.max(...s.pts.map(q => q[1])) - Math.min(...s.pts.map(q => q[1]));
