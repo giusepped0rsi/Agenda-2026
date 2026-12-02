@@ -812,7 +812,7 @@ body:has(#inkPanel:not([hidden])) .notes{padding-bottom:calc(136px + env(safe-ar
     </div>
     <p class="err" id="bkErr" hidden></p>
     </div>
-    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.36</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
+    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.37</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
   </div>
 </div>
 
@@ -3208,10 +3208,12 @@ window.addEventListener('pointermove', e => {
   const evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
   // 1.35 — iPad manda spesso lo stesso movimento due volte (prova penna: 48% di doppioni).
   // Tengo solo i campioni più recenti dell'ultimo già usato: niente ridisegni inutili.
-  const lt = active.lt || 0;
-  const list = (evs.length ? evs : [e]).filter(ev => ev._fb || !(lt > 0 && ev.timeStamp > 0 && ev.timeStamp <= lt));
+  // 1.36: scarto solo i veri doppioni (campione più vecchio, o stesso istante e stessa posizione dell'ultimo usato)
+  const lt = active.lt || 0, lx = active.lx, ly = active.ly;
+  const list = (evs.length ? evs : [e]).filter(ev => ev._fb || !(lt > 0 && ev.timeStamp > 0 &&
+    (ev.timeStamp < lt || (ev.timeStamp === lt && ev.clientX === lx && ev.clientY === ly))));
   if (!list.length){ active.last = Date.now(); return; }
-  active.lt = list[list.length - 1].timeStamp || lt;
+  { const z = list[list.length - 1]; active.lt = z.timeStamp || lt; active.lx = z.clientX; active.ly = z.clientY; }
   if (active.erasing){ for (const ev of list) eraseAt(active.o, toPt(ev)); active.o.scheduleLive(); return; }
   if (active.lasso){ for (const ev of list) active.lasso.push(toPt(ev)); active.o.scheduleLive(); return; }
   // 1.31 — la Pencil non tocca più lo schermo (sospesa, nessun pulsante premuto): il tratto finisce qui.
