@@ -421,6 +421,34 @@ body:has(#inkPanel:not([hidden])) .notes{padding-bottom:calc(136px + env(safe-ar
 .wt[aria-pressed="true"]{border-color:var(--ink);background:var(--ink-soft);box-shadow:0 0 0 1px var(--ink)}
 .tool.armed{background:var(--danger);border-color:var(--danger);color:var(--surface)}
 
+/* 1.39 — barra in basso più sottile: comandi secondari in "•••" */
+.modes,.acts{padding:3px;border-radius:12px}
+.act,.mode{height:36px;border-radius:9px;font-size:13.5px}
+.mode{padding:0 13px}
+.act{padding:0 13px}
+.act.more{padding:0 12px;font-size:15px;letter-spacing:.12em;font-weight:700;color:var(--muted)}
+.act.more[aria-expanded="true"]{background:var(--sel);color:var(--text)}
+#moreMenu .pop-i{position:relative;white-space:nowrap}
+#moreMenu .badge{position:static;display:inline-block;margin-left:8px;vertical-align:middle}
+#moreMenu .badge[hidden]{display:none}
+.pswov:not([hidden]) ~ .dock #moreWrap{display:none}
+/* 1.39 — pannello penna richiudibile: ridotto restano penne, gomma, annulla/ripristina */
+.ink-panel{padding:6px 10px}
+.ink-panel.mini .x{display:none}
+.ink-panel.mini{gap:6px 8px}
+.ink-panel.mini .inkfold svg{transform:rotate(180deg)}
+.inkfold{color:var(--muted);width:34px!important}
+@media (min-width:1100px){.ink-panel{flex-wrap:nowrap;gap:8px}.ink-panel .tool{padding:0 10px}.ink-panel .tool.ico{width:36px;padding:0}}
+body:has(#inkPanel.mini:not([hidden])) .app{padding-bottom:116px}
+body:has(#inkPanel.mini:not([hidden])) .notes{padding-bottom:calc(116px + env(safe-area-inset-bottom,0px))}
+/* 1.39 — meno colori insieme: la colonna eventi e il fine settimana usano il grigio delle righe */
+.evcol{border-left-color:var(--rule)!important}
+.evcol-h{color:var(--muted)!important}
+/* 1.39 — intestazione della settimana più chiara */
+.today-title small{font-family:var(--f-body);font-size:13px;color:var(--muted);margin-left:10px;letter-spacing:0}
+.today-title .wkn{font-family:var(--f-body);font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--surface);background:var(--ink);border-radius:7px;padding:3px 8px;margin-right:10px;vertical-align:4px}
+.today-title .wkn.other{background:var(--muted)}
+
 /* barra in alto compatta quando lo spazio è poco: resta su una riga */
 .daybanner .sm{display:none}
 @media (max-width:1200px){
@@ -812,7 +840,7 @@ body:has(#inkPanel:not([hidden])) .notes{padding-bottom:calc(136px + env(safe-ar
     </div>
     <p class="err" id="bkErr" hidden></p>
     </div>
-    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.38</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
+    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.39</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
   </div>
 </div>
 
@@ -965,20 +993,20 @@ body:has(#inkPanel:not([hidden])) .notes{padding-bottom:calc(136px + env(safe-ar
       <button class="sw tl" data-tool="pen" data-color="rosso" style="--sw:var(--pen-rosso)" aria-label="Penna rossa"></button>
       <button class="sw tl" data-tool="pen" data-color="blu"   style="--sw:var(--pen-blu)"   aria-label="Penna blu"></button>
     </div>
-    <span class="sep"></span>
-    <div class="grp"><span class="lbl">Evidenziatore</span>
+    <span class="sep x"></span>
+    <div class="grp x"><span class="lbl">Evidenziatore</span>
       <button class="sw hl tl" data-tool="hl" data-color="giallo"    style="--sw:var(--hl-giallo)"    aria-label="Evidenziatore giallo"></button>
       <button class="sw hl tl" data-tool="hl" data-color="verde"     style="--sw:var(--hl-verde)"     aria-label="Evidenziatore verde"></button>
       <button class="sw hl tl" data-tool="hl" data-color="azzurro"   style="--sw:var(--hl-azzurro)"   aria-label="Evidenziatore azzurro"></button>
       <button class="sw hl tl" data-tool="hl" data-color="arancione" style="--sw:var(--hl-arancione)" aria-label="Evidenziatore arancione"></button>
     </div>
-    <span class="sep"></span>
-    <div class="grp" role="group" aria-label="Tipo di penna"><span class="lbl">Tratto</span>
+    <span class="sep x"></span>
+    <div class="grp x" role="group" aria-label="Tipo di penna"><span class="lbl">Tratto</span>
       <button class="pk" data-pk="b" aria-label="Penna a sfera: tratto uniforme e nitido">Sfera</button>
       <button class="pk" data-pk="f" aria-label="Stilografica: lo spessore segue la pressione">Stilo</button>
     </div>
-    <span class="sep"></span>
-    <div class="grp" role="group" aria-label="Spessore"><span class="lbl">Spessore</span>
+    <span class="sep x"></span>
+    <div class="grp x" role="group" aria-label="Spessore"><span class="lbl">Spessore</span>
       <button class="wt" data-lv="0" style="--d:3px"  aria-label="Spessore 1, il più sottile"><i></i></button>
       <button class="wt" data-lv="1" style="--d:5px"  aria-label="Spessore 2"><i></i></button>
       <button class="wt" data-lv="2" style="--d:8px"  aria-label="Spessore 3"><i></i></button>
@@ -989,17 +1017,18 @@ body:has(#inkPanel:not([hidden])) .notes{padding-bottom:calc(136px + env(safe-ar
     <div class="grp">
       <button class="tool tl" data-tool="eraser" aria-label="Gomma (tocca di nuovo per cambiare tipo)">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 16 14 6l5 5-9 9H6z"/><path d="M9 11l5 5"/><path d="M10 20h10"/></svg><span id="eraserLbl">Gomma</span></button>
-      <button class="tool tl" data-tool="lasso" aria-label="Lazo: circonda un'area per selezionarla">
+      <button class="tool tl x" data-tool="lasso" aria-label="Lazo: circonda un'area per selezionarla">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 3" aria-hidden="true"><ellipse cx="12" cy="10" rx="8" ry="6"/><path d="M8 15c-1 2-1 4 1 5" stroke-dasharray="none"/></svg>Lazo</button>
-      <button class="tool ico" id="pasteBtn" aria-label="Incolla" disabled>
+      <button class="tool ico x" id="pasteBtn" aria-label="Incolla" disabled>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg></button>
       <button class="tool ico" id="undoBtn" aria-label="Annulla" disabled>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
       <button class="tool ico" id="redoBtn" aria-label="Ripristina" disabled>
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
-      <button class="tool" id="enterBtn" aria-label="Invio: aggiungi spazio alla riga">
+      <button class="tool x" id="enterBtn" aria-label="Invio: aggiungi spazio alla riga">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/></svg>Invio</button>
-      <button class="tool" id="inkClear">Pulisci</button>
+      <button class="tool x" id="inkClear">Pulisci</button>
+    <button class="tool ico inkfold" id="inkFold" type="button" aria-label="Riduci il pannello della penna" aria-expanded="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
     </div>
   </div>
   <div class="dockrow">
@@ -1009,11 +1038,16 @@ body:has(#inkPanel:not([hidden])) .notes{padding-bottom:calc(136px + env(safe-ar
       <button class="mode" data-mode="ink"><i class="dot" id="modeDot"></i>Solo penna</button>
     </div>
     <div class="acts" id="dockMain" role="group" aria-label="Comandi">
-      <button class="act" id="openExport" aria-label="Esporta in PDF">Export</button>
-      <button class="act" id="openMenu" aria-label="Impostazioni: penna, colori, aspetto e backup">Impostazioni<i class="badge" id="bkBadge" hidden></i></button>
-      <button class="act psw-btn" id="openPsw" aria-label="Foglio protetto PSW">PSW</button>
       <button class="act strong" id="openNotes">Note</button>
       <button class="act primary" id="openEvent">Eventi</button>
+      <div class="menuwrap" id="moreWrap">
+        <button class="act more" id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-label="Altri comandi: Export, PSW, Impostazioni">•••<i class="badge" id="moreBadge" hidden></i></button>
+        <div class="popover up" id="moreMenu" hidden role="menu">
+          <button class="pop-i" id="openExport" role="menuitem">Export PDF</button>
+          <button class="pop-i psw-btn" id="openPsw" role="menuitem">PSW · foglio protetto</button>
+          <button class="pop-i" id="openMenu" role="menuitem">Impostazioni<i class="badge" id="bkBadge" hidden></i></button>
+        </div>
+      </div>
     </div>
     <div class="acts" id="dockNotes" role="group" aria-label="Comandi delle note" hidden>
       <div class="menuwrap">
@@ -1182,11 +1216,16 @@ function el(tag, cls, text){ const e=document.createElement(tag); if(cls) e.clas
 
 /* ---------- Intestazione ---------- */
 function renderHeader(){
-  const t = fmt(new Date(), {weekday:'long', day:'numeric', month:'long', year:'numeric'});
-  const [wd, ...rest] = t.split(' ');
-  $('todayTitle').innerHTML = '';
-  const em = el('em', null, wd.charAt(0).toUpperCase()+wd.slice(1));
-  $('todayTitle').append(em, ' ' + rest.join(' '));
+  // 1.39 — in alto la settimana mostrata (numero + giorni); quando non è quella in corso, ricorda la data di oggi
+  const now = new Date(), mon = fromKey(ptsWeek), sun = addDays(mon, 6), cur = ptsWeek === curWeek();
+  const range = mon.getMonth() === sun.getMonth()
+    ? `${mon.getDate()}–${sun.getDate()} ${fmt(sun,{month:'long'})} ${sun.getFullYear()}`
+    : `${mon.getDate()} ${fmt(mon,{month:'short'})} – ${sun.getDate()} ${fmt(sun,{month:'short'})} ${sun.getFullYear()}`;
+  const h = $('todayTitle'); h.innerHTML = '';
+  h.append(el('span', 'wkn' + (cur ? '' : ' other'), 'Sett. ' + isoWeek(mon)), range);
+  const t = fmt(now, {weekday:'short', day:'numeric', month:'short'});
+  h.append(el('small', null, cur ? 'oggi ' + t : 'oggi è ' + t));
+  h.title = `Settimana ${isoWeek(mon)} · ${range}`;
 }
 
 /* ---------- Settimana (parte sinistra) ---------- */
@@ -1478,7 +1517,7 @@ function pageFlip(dir, update){
 }
 function renderPoints(){
   const lb = weekLabel(ptsWeek), pd = $('pointsDate');
-  pd.replaceChildren(lb.title, el('small', null, lb.range + (ptsWeek === curWeek() ? ' · in corso' : '')));
+  pd.replaceChildren(lb.title);
   $('ptsNow').hidden = ptsWeek === curWeek();
   const dd = weekData(ptsWeek);
   while(dd.list.length < MIN_POINTS) dd.list.push('');
@@ -2339,6 +2378,21 @@ function renderSheetPaste(){
   $('sheetPasteOk').hidden = sheetClip.op === 'cut' && same;
   $('sheetPaste').hidden = false;
 }
+// 1.39 — menu "•••" della barra in basso
+const closeMore = () => { $('moreMenu').hidden = true; $('moreBtn').setAttribute('aria-expanded', 'false'); };
+$('moreBtn').onclick = e => { e.stopPropagation(); const open = $('moreMenu').hidden; $('moreMenu').hidden = !open; $('moreBtn').setAttribute('aria-expanded', String(open)); };
+$('moreMenu').addEventListener('click', e => { if (e.target.closest('.pop-i')) setTimeout(closeMore, 0); });
+document.addEventListener('pointerdown', e => { if (!$('moreMenu').hidden && !e.target.closest('#moreWrap')) closeMore(); });
+new MutationObserver(() => { $('moreBadge').hidden = $('bkBadge').hidden; }).observe($('bkBadge'), {attributes:true, attributeFilter:['hidden']});
+// 1.39 — pannello penna ridotto / completo (la scelta resta)
+function setInkMini(on){
+  $('inkPanel').classList.toggle('mini', on);
+  $('inkFold').setAttribute('aria-expanded', String(!on));
+  $('inkFold').setAttribute('aria-label', on ? 'Mostra tutti gli strumenti della penna' : 'Riduci il pannello della penna');
+  try{ localStorage.setItem('agendaIpad.inkMini', on ? '1' : '0'); }catch(_){}
+}
+$('inkFold').onclick = () => setInkMini(!$('inkPanel').classList.contains('mini'));
+try{ if (localStorage.getItem('agendaIpad.inkMini') === '1') setInkMini(true); }catch(_){}
 const closeSheetMenu = () => { $('sheetMenu').hidden = true; $('sheetMenuBtn').setAttribute('aria-expanded', 'false'); };
 $('sheetMenuBtn').onclick = e => {
   e.stopPropagation();
