@@ -840,7 +840,7 @@ body:has(#inkPanel.mini:not([hidden])) .notes{padding-bottom:calc(116px + env(sa
     </div>
     <p class="err" id="bkErr" hidden></p>
     </div>
-    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.39</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
+    <div class="actions"><span class="ver" style="margin-right:auto;align-self:center">Agenda 1.40</span><button class="btn" id="appUpdate">Aggiorna app</button><button class="btn" id="menuClose">Chiudi</button></div>
   </div>
 </div>
 
@@ -1038,7 +1038,7 @@ body:has(#inkPanel.mini:not([hidden])) .notes{padding-bottom:calc(116px + env(sa
       <button class="mode" data-mode="ink"><i class="dot" id="modeDot"></i>Solo penna</button>
     </div>
     <div class="acts" id="dockMain" role="group" aria-label="Comandi">
-      <button class="act strong" id="openNotes">Note</button>
+      <button class="act strong" id="openNotes" aria-label="Apri Freeform">Freeform</button>
       <button class="act primary" id="openEvent">Eventi</button>
       <div class="menuwrap" id="moreWrap">
         <button class="act more" id="moreBtn" aria-haspopup="true" aria-expanded="false" aria-label="Altri comandi: Export, PSW, Impostazioni">•••<i class="badge" id="moreBadge" hidden></i></button>
@@ -2873,7 +2873,7 @@ $('expSave').onclick = async () => {
   } finally { b.disabled = false; b.textContent = 'Salva PDF'; }
 };
 
-$('openNotes').onclick = () => { $('notes').hidden = false; renderNotes(); };
+$('openNotes').onclick = () => { writeNow(); window.location.href = 'freeform://'; };
 // in basso: comandi dell'agenda oppure delle note, secondo cosa è aperto
 new MutationObserver(() => { const open = !$('notes').hidden; $('dockMain').hidden = open; $('dockNotes').hidden = !open; if (!open) closeSheetMenu(); })
   .observe($('notes'), {attributes:true, attributeFilter:['hidden']});
